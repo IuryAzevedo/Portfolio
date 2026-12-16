@@ -1,0 +1,587 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<title>TaskFlow API — demo</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --ease: cubic-bezier(.16, 1, .3, 1);
+    --mono: "JetBrains Mono", "Cascadia Code", Consolas, monospace;
+    --line: rgba(255,255,255,.1);
+    --muted: #8e8e93;
+    --high: #ff453a; --medium: #ffd60a; --low: #30d158;
+    --blue: #0a84ff; --indigo: #5e5ce6;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { width: 1920px; height: 1080px; overflow: hidden; }
+  body {
+    background: #050508; color: #f5f5f7;
+    font-family: Inter, "Segoe UI", system-ui, sans-serif; -webkit-font-smoothing: antialiased;
+    padding: 48px 72px; position: relative;
+  }
+  .bg { position: absolute; inset: 0; z-index: -1;
+    background:
+      radial-gradient(900px 600px at 10% 0%, rgba(10,132,255,.22), transparent 60%),
+      radial-gradient(800px 600px at 100% 100%, rgba(94,92,230,.25), transparent 60%); }
+
+  /* ---------- topo ---------- */
+  .top { height: 84px; display: flex; align-items: center; justify-content: space-between; }
+  .brand { display: flex; align-items: center; gap: 16px; font-size: 30px; font-weight: 700; letter-spacing: -.02em; }
+  .brand b { color: #64d2ff; }
+  .logo { width: 52px; height: 52px; border-radius: 14px; display: grid; place-items: center; font-size: 22px; font-weight: 800;
+    background: linear-gradient(135deg, var(--blue), var(--indigo)); box-shadow: 0 10px 30px -8px rgba(10,132,255,.7); }
+  .caption { display: flex; align-items: center; gap: 16px; padding: 12px 28px 12px 12px; border-radius: 999px;
+    background: rgba(255,255,255,.07); border: 1px solid var(--line); font-size: 24px; font-weight: 600;
+    transition: opacity .35s var(--ease), transform .35s var(--ease); }
+  .caption.swap { opacity: 0; transform: translateY(-10px); }
+  .caption .step { width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; font-weight: 800;
+    background: linear-gradient(135deg, var(--blue), var(--indigo)); }
+
+  /* ---------- palco ---------- */
+  .stage { margin-top: 28px; height: 872px; display: grid; grid-template-columns: 1.08fr 1fr; gap: 32px; }
+  .win { background: rgba(22,22,28,.88); border: 1px solid rgba(255,255,255,.12); border-radius: 22px; overflow: hidden;
+    box-shadow: 0 40px 80px -30px rgba(0,0,0,.8); display: flex; flex-direction: column; }
+  .titlebar { height: 46px; flex-shrink: 0; display: flex; align-items: center; gap: 9px; padding: 0 18px;
+    background: rgba(255,255,255,.04); border-bottom: 1px solid var(--line); font-size: 15px; color: var(--muted); font-weight: 500; }
+  .titlebar i { width: 12px; height: 12px; border-radius: 50%; background: #ff5f57; }
+  .titlebar i:nth-child(2) { background: #febc2e; } .titlebar i:nth-child(3) { background: #28c840; margin-right: 10px; }
+  .titlebar .tag { margin-left: auto; color: #64d2ff; font-family: var(--mono); font-size: 14px; }
+
+  /* cliente HTTP */
+  .req { padding: 22px 24px 16px; border-bottom: 1px solid var(--line); }
+  .urlbar { display: flex; align-items: center; gap: 14px; height: 60px; padding: 0 10px 0 12px; border-radius: 14px;
+    background: #0d0d12; border: 1px solid var(--line); font-family: var(--mono); font-size: 21px; }
+  .method { padding: 6px 12px; border-radius: 8px; font-weight: 700; font-size: 17px; min-width: 86px; text-align: center; }
+  .m-GET { background: rgba(48,209,88,.16); color: #30d158; }
+  .m-POST { background: rgba(255,214,10,.14); color: #ffd60a; }
+  .m-PATCH { background: rgba(191,90,242,.16); color: #bf5af2; }
+  .url { flex: 1; white-space: nowrap; overflow: hidden; }
+  .url::after { content: ""; display: inline-block; width: 2px; height: 22px; margin-left: 2px; vertical-align: -3px; background: #64d2ff; animation: caret 1s steps(1) infinite; }
+  @keyframes caret { 50% { opacity: 0; } }
+  .send { padding: 10px 22px; border-radius: 10px; background: var(--blue); font-family: Inter, sans-serif; font-weight: 600; font-size: 17px;
+    transition: transform .15s, filter .15s; }
+  .send.press { transform: scale(.92); filter: brightness(1.3); }
+  .headers { margin-top: 14px; font-family: var(--mono); font-size: 16px; color: var(--muted); height: 22px; transition: opacity .3s; }
+  .headers .k { color: #64d2ff; } .headers .v { color: #d2d2d7; }
+  .headers.hide { opacity: 0; }
+  .body { margin-top: 12px; height: 150px; padding: 14px 16px; border-radius: 12px; background: #0d0d12; border: 1px solid var(--line);
+    font-family: var(--mono); font-size: 17px; line-height: 1.55; overflow: hidden; white-space: pre; }
+  .label { font-size: 13px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin-bottom: 8px; }
+
+  .res { flex: 1; padding: 18px 24px; display: flex; flex-direction: column; min-height: 0; }
+  .res-head { display: flex; align-items: center; gap: 16px; margin-bottom: 12px; font-family: var(--mono); font-size: 17px; color: var(--muted); }
+  .status { padding: 5px 12px; border-radius: 8px; font-weight: 700; color: #30d158; background: rgba(48,209,88,.14); opacity: 0; transition: opacity .3s; }
+  .status.on { opacity: 1; }
+  .json { flex: 1; font-family: var(--mono); font-size: 17px; line-height: 1.55; white-space: pre; overflow: hidden;
+    transition: opacity .35s var(--ease), transform .35s var(--ease); }
+  .json.out { opacity: 0; transform: translateY(8px); }
+  .j-k { color: #64d2ff; } .j-s { color: #ffb86b; } .j-n { color: #bf5af2; } .j-b { color: #ff6482; } .muted { color: #5a5a60; }
+
+  /* coluna da direita */
+  .side { display: grid; grid-template-rows: 1fr 290px; gap: 32px; min-height: 0; }
+  .algo-body { position: relative; flex: 1; padding: 26px 28px; overflow: hidden; }
+  .algo-title { font-size: 28px; font-weight: 700; letter-spacing: -.02em; }
+  .algo-sub { color: var(--muted); font-size: 18px; margin-top: 4px; }
+  .algo-sub code { font-family: var(--mono); color: #64d2ff; }
+  .scene { position: absolute; inset: 104px 28px 20px; transition: opacity .4s var(--ease); }
+  .scene.out { opacity: 0; }
+
+  .log { flex: 1; padding: 16px 20px; font-family: var(--mono); font-size: 16px; line-height: 1.7; color: #d2d2d7; overflow: hidden;
+    display: flex; flex-direction: column; justify-content: flex-end; }
+  .log div { white-space: nowrap; animation: lineIn .3s var(--ease); }
+  @keyframes lineIn { from { opacity: 0; transform: translateY(6px); } }
+  .log .dim { color: var(--muted); } .log .g { color: #30d158; } .log .y { color: #ffd60a; } .log .c { color: #64d2ff; }
+
+  /* JWT */
+  .jwt { font-family: var(--mono); font-size: 19px; line-height: 1.6; word-break: break-all; padding: 18px 20px; border-radius: 14px; background: #0d0d12; border: 1px solid var(--line); }
+  .jwt .h { color: #ff6482; } .jwt .p { color: #bf5af2; } .jwt .s { color: #64d2ff; }
+  .decoded { margin-top: 20px; font-family: var(--mono); font-size: 18px; line-height: 1.55; white-space: pre; padding: 16px 20px; border-radius: 14px; background: #0d0d12; border: 1px solid var(--line); }
+  .note { margin-top: 18px; color: var(--muted); font-size: 18px; display: flex; gap: 10px; align-items: center; }
+  .note b { color: #30d158; }
+
+  /* lista de tarefas */
+  .tasks { display: grid; gap: 12px; }
+  .task { display: flex; align-items: center; gap: 14px; padding: 14px 18px; border-radius: 14px; background: #0d0d12; border: 1px solid var(--line);
+    font-size: 20px; font-weight: 500; animation: pop .45s var(--ease); }
+  @keyframes pop { from { opacity: 0; transform: translateY(14px) scale(.97); } }
+  .dot { width: 12px; height: 12px; border-radius: 50%; flex-shrink: 0; background: var(--c); box-shadow: 0 0 12px var(--c); }
+  .ptag { margin-left: auto; font-family: var(--mono); font-size: 15px; padding: 3px 10px; border-radius: 6px; color: var(--c);
+    background: color-mix(in srgb, var(--c) 15%, transparent); }
+
+  /* heap */
+  .heap-edges { position: absolute; left: 0; top: 0; width: 100%; height: 240px; }
+  .heap-edges line { stroke: rgba(255,255,255,.18); stroke-width: 2; }
+  .hnode { position: absolute; left: 0; top: 0; width: 186px; height: 50px; margin-left: -93px; text-overflow: ellipsis; border-radius: 12px;
+    display: flex; align-items: center; gap: 10px; padding: 0 12px; background: #16161c; border: 1px solid rgba(255,255,255,.16);
+    font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden;
+    transition: transform .38s var(--ease), border-color .25s, box-shadow .25s, opacity .3s; }
+  .hnode.hot { border-color: #64d2ff; box-shadow: 0 0 0 3px rgba(100,210,255,.25), 0 0 26px rgba(100,210,255,.4); }
+  .hnode.done { border-color: rgba(48,209,88,.5); }
+  .hnode .n { font-family: var(--mono); color: #30d158; font-size: 14px; }
+  .out-label { position: absolute; left: 0; top: 236px; font-size: 14px; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+
+  /* merge sort */
+  .ms-row { display: flex; gap: 14px; margin-bottom: 9px; align-items: center; animation: pop .35s var(--ease); }
+  .ms-row .tagl { width: 92px; font-size: 13px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .ms-group { display: flex; gap: 4px; padding: 4px; border-radius: 10px; border: 1px dashed rgba(255,255,255,.18); }
+  .ms-row.merge .ms-group { border: 1px solid rgba(48,209,88,.45); background: rgba(48,209,88,.06); }
+  .ms-chip { width: 82px; height: 30px; border-radius: 7px; display: grid; place-items: center; background: #16161c;
+    font-family: var(--mono); font-size: 13px; color: #d2d2d7; }
+  .ms-chip b { color: #64d2ff; margin-right: 4px; }
+
+  /* busca binária */
+  .bs-row { position: relative; display: flex; align-items: center; gap: 16px; height: 44px; margin-bottom: 6px; padding: 0 18px 0 118px;
+    border-radius: 12px; background: #0d0d12; border: 1px solid var(--line); font-size: 19px; font-weight: 500;
+    transition: opacity .3s, border-color .3s, box-shadow .3s, background .3s; }
+  .bs-row .idx { position: absolute; left: 82px; font-family: var(--mono); font-size: 15px; color: var(--muted); }
+  .bs-row.off { opacity: .28; }
+  .bs-row.mid { border-color: #64d2ff; box-shadow: 0 0 22px rgba(100,210,255,.3); }
+  .bs-row.found { border-color: #30d158; background: rgba(48,209,88,.1); box-shadow: 0 0 26px rgba(48,209,88,.35); }
+  .ptr { position: absolute; left: 10px; font-family: var(--mono); font-size: 13px; font-weight: 700; padding: 3px 7px; border-radius: 6px; }
+  .ptr.lo { background: rgba(255,214,10,.18); color: #ffd60a; } .ptr.hi { background: rgba(255,100,130,.18); color: #ff6482; }
+  .ptr.mi { background: rgba(100,210,255,.18); color: #64d2ff; left: auto; right: 14px; }
+  .bs-msg { margin-top: 14px; font-family: var(--mono); font-size: 17px; color: #d2d2d7; min-height: 26px; }
+
+  /* lista encadeada */
+  .ll { display: flex; align-items: center; gap: 0; margin-top: 40px; }
+  .ll-node { position: relative; width: 196px; border-radius: 14px; background: #0d0d12; border: 1px solid rgba(255,255,255,.16);
+    padding: 14px 16px; animation: slideIn .5s var(--ease); }
+  @keyframes slideIn { from { opacity: 0; transform: translateX(30px); } }
+  .ll-node .ev { font-family: var(--mono); font-size: 17px; font-weight: 700; color: #bf5af2; }
+  .ll-node .ch { font-family: var(--mono); font-size: 15px; color: #ffb86b; margin-top: 6px; min-height: 20px; }
+  .ll-node .at { font-family: var(--mono); font-size: 13px; color: var(--muted); margin-top: 6px; }
+  .ll-node .tagp { position: absolute; top: -30px; left: 0; font-family: var(--mono); font-size: 14px; font-weight: 700; color: #64d2ff; }
+  .ll-arrow { width: 44px; height: 2px; background: rgba(255,255,255,.35); position: relative; flex-shrink: 0; animation: slideIn .5s var(--ease); }
+  .ll-arrow::after { content: ""; position: absolute; right: -1px; top: -5px; border: 6px solid transparent; border-left-color: rgba(255,255,255,.5); border-right: 0; }
+  .ll-null { font-family: var(--mono); color: var(--muted); font-size: 17px; margin-left: 8px; }
+
+  /* abertura / encerramento */
+  .overlay { position: absolute; inset: 0; z-index: 10; display: grid; place-items: center; text-align: center;
+    background: radial-gradient(1000px 700px at 50% 45%, #10142a, #050508 70%); transition: opacity .6s var(--ease); }
+  .overlay.hide { opacity: 0; pointer-events: none; }
+  .overlay .logo { width: 110px; height: 110px; border-radius: 30px; font-size: 44px; margin: 0 auto 34px; }
+  .overlay h1 { font-size: 104px; font-weight: 800; letter-spacing: -.05em; line-height: 1; }
+  .overlay h1 span { background: linear-gradient(90deg, #64d2ff, #5e5ce6); -webkit-background-clip: text; background-clip: text; color: transparent; }
+  .overlay p { margin-top: 26px; font-size: 30px; color: #a1a1a6; }
+  .overlay .url2 { font-family: var(--mono); color: #64d2ff; font-size: 28px; margin-top: 22px; }
+</style>
+</head>
+<body>
+<div class="bg"></div>
+
+<header class="top">
+  <div class="brand"><span class="logo">TF</span> TaskFlow <b>API</b></div>
+  <div class="caption"><span class="step">1</span><span class="text">API REST em Node.js</span></div>
+</header>
+
+<main class="stage">
+  <section class="win client">
+    <div class="titlebar"><i></i><i></i><i></i>Cliente HTTP<span class="tag">localhost</span></div>
+    <div class="req">
+      <div class="urlbar"><span class="method m-GET">GET</span><span class="url"></span><span class="send">Enviar</span></div>
+      <div class="headers hide"><span class="k">Authorization:</span> <span class="v"></span></div>
+      <pre class="body"><span class="muted">// sem corpo</span></pre>
+    </div>
+    <div class="res">
+      <div class="res-head"><span class="status">200 OK</span><span class="time"></span><span class="size"></span><span style="margin-left:auto" class="muted">resposta</span></div>
+      <pre class="json out"></pre>
+    </div>
+  </section>
+
+  <section class="side">
+    <div class="win">
+      <div class="titlebar"><i></i><i></i><i></i>Por dentro da API<span class="tag algo-file"></span></div>
+      <div class="algo-body">
+        <div class="algo-title"></div>
+        <div class="algo-sub"></div>
+        <div class="scene"></div>
+      </div>
+    </div>
+    <div class="win">
+      <div class="titlebar"><i></i><i></i><i></i>Terminal — npm start</div>
+      <div class="log"></div>
+    </div>
+  </section>
+</main>
+
+<div class="overlay" id="overlay">
+  <div>
+    <div class="logo">TF</div>
+    <h1>TaskFlow <span>API</span></h1>
+    <p class="sub">API REST em Node.js com algoritmos e estruturas de dados feitos do zero</p>
+  </div>
+</div>
+
+<script>
+const API = new URLSearchParams(location.search).get('api') || 'http://localhost:3000/api';
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const $ = s => document.querySelector(s);
+const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
+const short = id => id.slice(0, 8) + '…';
+const timeOf = iso => iso.slice(11, 23);
+const PCOLOR = { high: 'var(--high)', medium: 'var(--medium)', low: 'var(--low)' };
+const WEIGHT = { high: 1, medium: 2, low: 3 };
+const STATUS_TEXT = { 200: 'OK', 201: 'Created', 204: 'No Content', 404: 'Not Found' };
+let token = null;
+
+function highlight(obj) {
+  const s = esc(JSON.stringify(obj, null, 2));
+  return s.replace(/("(?:\\.|[^"\\])*")(\s*:)?|\b(true|false|null)\b|-?\d+(?:\.\d+)?/g, (m, str, colon, kw) => {
+    if (str) return colon ? `<span class="j-k">${str}</span>${colon}` : `<span class="j-s">${str}</span>`;
+    if (kw) return `<span class="j-b">${kw}</span>`;
+    return `<span class="j-n">${m}</span>`;
+  });
+}
+
+/* ---------- legenda e painel ---------- */
+async function caption(step, text) {
+  const c = $('.caption');
+  c.classList.add('swap');
+  await sleep(300);
+  c.querySelector('.step').textContent = step;
+  c.querySelector('.text').textContent = text;
+  c.classList.remove('swap');
+}
+async function panel(title, sub, file) {
+  const sc = $('.scene');
+  sc.classList.add('out');
+  await sleep(300);
+  $('.algo-title').textContent = title;
+  $('.algo-sub').innerHTML = sub;
+  $('.algo-file').textContent = file || '';
+  sc.innerHTML = '';
+  sc.classList.remove('out');
+  return sc;
+}
+function log(html) {
+  const d = document.createElement('div');
+  d.innerHTML = html;
+  const l = $('.log');
+  l.append(d);
+  while (l.children.length > 9) l.firstChild.remove();
+}
+
+/* ---------- chamada real à API, mostrada no cliente HTTP ---------- */
+async function call(method, path, body, { summarize = x => x, typeDelay = 22, hold = 0 } = {}) {
+  const m = $('.method');
+  m.className = 'method m-' + method;
+  m.textContent = method;
+  const url = $('.url');
+  url.textContent = '';
+  $('.json').classList.add('out');
+  $('.status').classList.remove('on');
+  $('.time').textContent = ''; $('.size').textContent = '';
+  const h = $('.headers');
+  h.classList.toggle('hide', !token);
+  if (token) h.querySelector('.v').textContent = 'Bearer ' + token.slice(0, 36) + '…';
+  $('.body').innerHTML = body ? highlight(body) : '<span class="muted">// sem corpo</span>';
+  for (const ch of '/api' + path) { url.textContent += ch; await sleep(typeDelay); }
+  await sleep(160);
+  const send = $('.send');
+  send.classList.add('press');
+  setTimeout(() => send.classList.remove('press'), 160);
+
+  const t0 = performance.now();
+  const res = await fetch(API + path, {
+    method,
+    headers: { 'Content-Type': 'application/json', ...(token ? { Authorization: 'Bearer ' + token } : {}) },
+    body: body ? JSON.stringify(body) : undefined,
+  });
+  const text = await res.text();
+  const ms = performance.now() - t0;
+  const json = text ? JSON.parse(text) : null;
+
+  const st = $('.status');
+  st.textContent = `${res.status} ${STATUS_TEXT[res.status] || ''}`;
+  st.classList.add('on');
+  $('.time').textContent = ms.toFixed(1) + ' ms';
+  $('.size').textContent = (text.length / 1024).toFixed(2) + ' KB';
+  $('.json').innerHTML = highlight(summarize(json));
+  $('.json').classList.remove('out');
+  const color = res.status < 300 ? 'g' : 'y';
+  log(`<span class="c">${method}</span> /api${esc(path)} <span class="${color}">${res.status}</span> <span class="dim">${ms.toFixed(3)} ms - ${text.length}</span>`);
+  if (hold) await sleep(hold);
+  return json;
+}
+
+/* ---------- cenas de estrutura de dados ---------- */
+function decodePart(p) { return JSON.parse(atob(p.replace(/-/g, '+').replace(/_/g, '/'))); }
+
+function renderJwt(sc, tok) {
+  const [h, p, s] = tok.split('.');
+  const payload = decodePart(p);
+  sc.innerHTML = `
+    <div class="label">Token</div>
+    <div class="jwt"><span class="h">${h}</span>.<span class="p">${p}</span>.<span class="s">${s}</span></div>
+    <div class="label" style="margin-top:20px">Payload decodificado</div>
+    <div class="decoded">${highlight({ sub: short(payload.sub), email: payload.email, iat: payload.iat, exp: payload.exp })}</div>
+    <div class="note">🔒 Senha salva só como hash <b>bcrypt</b>, nunca em texto puro</div>`;
+}
+
+function taskRow(t) {
+  return `<div class="task" style="--c:${PCOLOR[t.priority]}"><span class="dot"></span>${esc(t.title)}<span class="ptag">${t.priority}</span></div>`;
+}
+
+/* Min-Heap: mesma lógica de src/algorithms/priorityQueue.js, animada passo a passo */
+async function animateHeap(sc, tasks, step = 210) {
+  const W = sc.clientWidth;
+  const nodes = new Map();
+  sc.innerHTML = `<svg class="heap-edges"></svg><div class="out-label">Saída (extractTop)</div>`;
+  const svg = sc.querySelector('svg');
+  const pos = i => {
+    const level = Math.floor(Math.log2(i + 1));
+    const idx = i - (2 ** level - 1);
+    return [((idx + 0.5) / 2 ** level) * W, 4 + level * 80];
+  };
+  const outPos = k => [(k % 3 + 0.5) / 3 * W, 262 + Math.floor(k / 3) * 58];
+  const heap = [];
+  const out = [];
+  const cmp = (a, b) => WEIGHT[a.priority] - WEIGHT[b.priority];
+
+  function render(hot = []) {
+    svg.innerHTML = heap.map((_, i) => {
+      if (i === 0) return '';
+      const [x1, y1] = pos(Math.floor((i - 1) / 2)), [x2, y2] = pos(i);
+      return `<line x1="${x1}" y1="${y1 + 25}" x2="${x2}" y2="${y2 + 25}"/>`;
+    }).join('');
+    heap.forEach((t, i) => {
+      const el = nodes.get(t.id); const [x, y] = pos(i);
+      el.style.transform = `translate(${x}px, ${y}px)`;
+      el.classList.toggle('hot', hot.includes(i));
+    });
+    out.forEach((t, k) => {
+      const el = nodes.get(t.id); const [x, y] = outPos(k);
+      el.style.transform = `translate(${x}px, ${y}px)`;
+      el.classList.remove('hot'); el.classList.add('done');
+      el.querySelector('.n').textContent = k + 1 + '.';
+    });
+  }
+  const swap = (i, j) => { [heap[i], heap[j]] = [heap[j], heap[i]]; };
+
+  // insert + bubbleUp
+  for (const t of tasks) {
+    const el = document.createElement('div');
+    el.className = 'hnode';
+    el.innerHTML = `<span class="n"></span><span class="dot" style="--c:${PCOLOR[t.priority]}"></span><span style="overflow:hidden;text-overflow:ellipsis">${esc(t.title)}</span>`;
+    el.style.opacity = 0;
+    sc.append(el);
+    nodes.set(t.id, el);
+    heap.push(t);
+    let i = heap.length - 1;
+    const [x, y] = pos(i);
+    el.style.transition = 'none';
+    el.style.transform = `translate(${x}px, ${y + 30}px)`;
+    el.offsetWidth; el.style.transition = ''; el.style.opacity = 1;
+    render([i]); await sleep(step);
+    while (i > 0) {
+      const p = Math.floor((i - 1) / 2);
+      if (cmp(heap[i], heap[p]) < 0) { swap(i, p); render([p]); await sleep(step); i = p; } else break;
+    }
+  }
+  render(); await sleep(step * 2);
+
+  // extractTop + bubbleDown
+  while (heap.length) {
+    render([0]); await sleep(step);
+    const top = heap[0];
+    const last = heap.pop();
+    out.push(top);
+    if (heap.length) {
+      heap[0] = last;
+      render([0]); await sleep(step);
+      let cur = 0;
+      for (;;) {
+        const l = 2 * cur + 1, r = 2 * cur + 2; let s = cur;
+        if (l < heap.length && cmp(heap[l], heap[s]) < 0) s = l;
+        if (r < heap.length && cmp(heap[r], heap[s]) < 0) s = r;
+        if (s === cur) break;
+        swap(cur, s); render([s]); await sleep(step); cur = s;
+      }
+    } else render();
+  }
+  render();
+  return out;
+}
+
+/* Merge Sort: divisões e intercalações por data de criação */
+async function animateMerge(sc, tasks, step = 300) {
+  const chip = t => `<div class="ms-chip"><b>#${t.n}</b>${t.createdAt.slice(17, 23)}</div>`;
+  const row = (groups, label, merge) => {
+    const d = document.createElement('div');
+    d.className = 'ms-row' + (merge ? ' merge' : '');
+    d.innerHTML = `<span class="tagl">${label}</span>` + groups.map(g => `<div class="ms-group">${g.map(chip).join('')}</div>`).join('');
+    sc.append(d);
+  };
+  const levels = [];
+  (function split(arr, depth) {
+    (levels[depth] ||= []).push(arr);
+    if (arr.length <= 1) return;
+    const mid = Math.floor(arr.length / 2);
+    split(arr.slice(0, mid), depth + 1); split(arr.slice(mid), depth + 1);
+  })(tasks, 0);
+  // completa os níveis com os itens que já eram unitários, para cada linha ter todos os itens
+  for (let d = 1; d < levels.length; d++) {
+    const full = [];
+    for (const g of levels[d - 1]) {
+      if (g.length <= 1) full.push(g);
+      else { const m = Math.floor(g.length / 2); full.push(g.slice(0, m), g.slice(m)); }
+    }
+    levels[d] = full;
+  }
+  const byDate = (a, b) => new Date(a.createdAt) - new Date(b.createdAt);
+  for (let d = 0; d < levels.length; d++) { row(levels[d], d === 0 ? 'entrada' : 'dividir', false); await sleep(step); }
+  for (let d = levels.length - 2; d >= 0; d--) {
+    row(levels[d].map(g => [...g].sort(byDate)), d === 0 ? 'ordenado' : 'intercalar', true); await sleep(step);
+  }
+}
+
+/* Busca binária: mesma lógica de src/algorithms/binarySearch.js */
+async function animateBinary(sc, tasks, target, step = 750) {
+  const sorted = [...tasks].sort((a, b) => a.title.localeCompare(b.title));
+  sc.innerHTML = sorted.map((t, i) => `<div class="bs-row"><span class="idx">[${i}]</span>${esc(t.title)}</div>`).join('') + '<div class="bs-msg"></div>';
+  const rows = [...sc.querySelectorAll('.bs-row')];
+  const msg = sc.querySelector('.bs-msg');
+  const tgt = target.toLowerCase();
+  let low = 0, high = sorted.length - 1;
+  const paint = (mid, found) => rows.forEach((r, i) => {
+    r.classList.toggle('off', i < low || i > high);
+    r.classList.toggle('mid', i === mid && !found);
+    r.classList.toggle('found', i === mid && found);
+    r.querySelectorAll('.ptr').forEach(p => p.remove());
+    const tags = [];
+    if (i === low) tags.push('<span class="ptr lo">low</span>');
+    if (i === high) tags.push(`<span class="ptr hi" style="${i === low ? 'top:-12px' : ''}">high</span>`);
+    if (i === mid) tags.push('<span class="ptr mi">mid</span>');
+    r.insertAdjacentHTML('beforeend', tags.join(''));
+  });
+  while (low <= high) {
+    const mid = Math.floor((low + high) / 2);
+    const v = sorted[mid].title.toLowerCase();
+    paint(mid, v === tgt);
+    if (v === tgt) { msg.innerHTML = `<span style="color:#30d158">✓ encontrado no índice ${mid}</span>`; return; }
+    msg.textContent = `"${v}" ${v < tgt ? '<' : '>'} alvo → ${v < tgt ? 'low = mid + 1' : 'high = mid - 1'}`;
+    await sleep(step);
+    if (v < tgt) low = mid + 1; else high = mid - 1;
+  }
+}
+
+function renderHistory(sc, history) {
+  const keep = sc.querySelectorAll('.ll-node').length;
+  sc.innerHTML = `<div class="ll">` + history.map((h, i) => `
+    ${i ? '<div class="ll-arrow" style="animation:' + (i < keep ? 'none' : '') + '"></div>' : ''}
+    <div class="ll-node" style="${i < keep ? 'animation:none' : ''}">
+      ${i === 0 ? '<span class="tagp">head</span>' : ''}${i === history.length - 1 ? '<span class="tagp" style="left:auto;right:0">tail</span>' : ''}
+      <div class="ev">${h.event}</div>
+      <div class="ch">${h.changes ? Object.entries(h.changes).map(([k, v]) => `${k}: ${v}`).join(', ') : ''}</div>
+      <div class="at">${timeOf(h.at)}</div>
+    </div>`).join('') + `<span class="ll-null">→ null</span></div>
+    <div class="note" style="margin-top:34px">append() no fim da lista em <b>O(1)</b>, guardando a ordem cronológica</div>`;
+}
+
+/* ---------- roteiro ---------- */
+async function run() {
+  log('<span class="dim">$ npm start</span>');
+  log('Servidor rodando em <span class="c">http://localhost:3000</span> [development]');
+  await sleep(1700);
+  $('#overlay').classList.add('hide');
+  await sleep(500);
+
+  // 1. Cadastro + JWT
+  await caption(1, 'Cadastro com senha criptografada e token JWT');
+  const panelP = panel('Autenticação JWT', 'Token assinado com <code>jsonwebtoken</code>, validado em cada rota', 'authService.js');
+  const email = `iury.${Date.now().toString(36)}@taskflow.dev`;
+  const reg = await call('POST', '/auth/register', { name: 'Iury Azevedo', email, password: 'demo-123456' }, {
+    summarize: j => ({ success: j.success, data: { user: { id: short(j.data.user.id), name: j.data.user.name, email: j.data.user.email }, token: j.data.token.slice(0, 32) + '…' } }),
+  });
+  token = reg.data.token;
+  renderJwt(await panelP, token);
+  await sleep(2300);
+
+  // 2. Criação de tarefas
+  await caption(2, 'Criando tarefas com prioridade');
+  const sc2 = await panel('Tarefas do usuário', 'Cada usuário só enxerga as próprias tarefas', 'taskService.js');
+  sc2.innerHTML = '<div class="tasks"></div>';
+  const list = sc2.querySelector('.tasks');
+  const seed = [
+    ['Atualizar README', 'low'],
+    ['Escrever testes de integração', 'medium'],
+    ['Configurar CI/CD', 'high'],
+    ['Otimizar consultas', 'low'],
+    ['Revisar pull requests', 'medium'],
+    ['Corrigir bug no login', 'high'],
+  ];
+  const created = [];
+  for (const [i, [title, priority]] of seed.entries()) {
+    const r = await call('POST', '/tasks', { title, priority }, {
+      typeDelay: i === 0 ? 20 : 4,
+      summarize: j => ({ success: j.success, data: { id: short(j.data.id), title: j.data.title, priority: j.data.priority, status: j.data.status, createdAt: j.data.createdAt } }),
+    });
+    created.push({ ...r.data, n: i + 1 });
+    list.insertAdjacentHTML('beforeend', taskRow(r.data));
+    await sleep(i === 0 ? 500 : 230);
+  }
+  await sleep(500);
+
+  // 3. Prioridade com Min-Heap
+  await caption(3, 'Ordenação por prioridade com uma fila Min-Heap');
+  const sc3 = await panel('Fila de prioridade (Min-Heap)', '<code>insert</code> + <code>extractTop</code> em O(log n), high → medium → low', 'priorityQueue.js');
+  const byPriority = await call('GET', '/tasks?sort=priority', null, {
+    summarize: j => ({ success: j.success, count: j.count, data: j.data.map(t => ({ title: t.title, priority: t.priority })) }),
+  });
+  const heapOut = await animateHeap(sc3, created);
+  const same = heapOut.map(t => t.id).join() === byPriority.data.map(t => t.id).join();
+  log(`<span class="dim">heap animado ${same ? '=' : '≠'} resposta da API</span>`);
+  await sleep(1300);
+
+  // 4. Data com Merge Sort
+  await caption(4, 'Ordenação por data de criação com Merge Sort');
+  const sc4 = await panel('Merge Sort', 'Divide ao meio, ordena e intercala: O(n log n)', 'mergeSort.js');
+  await call('GET', '/tasks?sort=date', null, {
+    summarize: j => ({ success: j.success, count: j.count, data: j.data.map(t => ({ title: t.title, createdAt: timeOf(t.createdAt) })) }),
+  });
+  await animateMerge(sc4, created);
+  await sleep(1300);
+
+  // 5. Busca binária
+  const target = 'Corrigir bug no login';
+  await caption(5, 'Busca por título com Busca Binária');
+  const sc5 = await panel('Busca Binária', 'Lista ordenada por título, metade descartada a cada passo: O(log n)', 'binarySearch.js');
+  await call('GET', '/tasks?search=' + encodeURIComponent(target).replace(/%20/g, '+'), null, {
+    summarize: j => ({ success: j.success, count: j.count, data: j.data.map(t => ({ id: short(t.id), title: t.title, priority: t.priority })) }),
+  });
+  await animateBinary(sc5, created, target);
+  await sleep(1500);
+
+  // 6. Histórico com lista encadeada
+  await caption(6, 'Histórico de alterações em uma Lista Encadeada');
+  const sc6 = await panel('Lista Encadeada', 'Cada alteração vira um nó no fim do histórico da tarefa', 'linkedList.js');
+  const bug = created.find(t => t.title === target);
+  renderHistory(sc6, bug.history);
+  const summarizeHist = j => ({ success: j.success, data: { title: j.data.title, status: j.data.status, history: j.data.history.map(h => ({ event: h.event, ...(h.changes ? { changes: h.changes } : {}) })) } });
+  let r = await callPatch(bug.id, { status: 'in_progress' }, summarizeHist);
+  renderHistory(sc6, r.data.history);
+  await sleep(1100);
+  r = await callPatch(bug.id, { status: 'done' }, summarizeHist);
+  renderHistory(sc6, r.data.history);
+  await sleep(2200);
+
+  // encerramento
+  const ov = $('#overlay');
+  ov.querySelector('.sub').outerHTML = '<p class="sub">Node.js · Express · JWT · Jest + Supertest · Docker</p><p class="url2">github.com/IuryAzevedo/TaskFlow-API</p>';
+  ov.classList.remove('hide');
+  await sleep(2200);
+}
+
+/* PATCH com a URL real (id completo) digitada rapidamente */
+function callPatch(id, body, summarize) {
+  return call('PATCH', '/tasks/' + id, body, { typeDelay: 3, summarize });
+}
+
+window.demo = { run };
+if (new URLSearchParams(location.search).has('autoplay')) run();
+</script>
+</body>
+</html>
