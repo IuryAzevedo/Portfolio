@@ -234,15 +234,31 @@
     });
   }
 
-  /* ---------- Vídeo de demo: toca só quando está na tela ---------- */
+  /* ---------- Vídeo de demo: toca só quando está na tela ----------
+     Se o navegador recusar o vídeo (ex.: Safari no iPhone em Modo de Pouca Energia),
+     troca pelo GIF, que anima mesmo assim. Até lá, a capa (poster) fica visível. */
+  const useGif = v => {
+    const fallback = v.querySelector('img');
+    if (!fallback || !v.isConnected) return;
+    vio.unobserve(v);
+    const gif = document.createElement('img');
+    gif.src = fallback.getAttribute('src');
+    gif.alt = fallback.alt;
+    v.replaceWith(gif);
+  };
   const vio = new IntersectionObserver(entries => {
     entries.forEach(e => {
       const v = e.target;
-      if (e.isIntersecting) v.play().catch(() => {});
-      else v.pause();
+      if (e.isIntersecting) {
+        const p = v.play();
+        if (p) p.catch(err => { if (err.name === 'NotAllowedError' || err.name === 'NotSupportedError') useGif(v); });
+      } else v.pause();
     });
   }, { rootMargin: '0px 200px' });
-  $$('.demo-video').forEach(v => vio.observe(v));
+  $$('.demo-video').forEach(v => {
+    v.addEventListener('error', () => useGif(v), true); // erro ao carregar o <source>
+    vio.observe(v);
+  });
 
   /* ---------- Link ativo no menu ---------- */
   const links = $$('.nav-links a');
